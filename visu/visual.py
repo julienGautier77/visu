@@ -20,10 +20,10 @@ import pyqtgraph as pg
 # pip install pyqtgraph (https://github.com/pyqtgraph/pyqtgraph.git)
 
 from PyQt6.QtWidgets import QApplication, QVBoxLayout, QHBoxLayout, QPushButton
-from PyQt6.QtWidgets import QInputDialog, QSlider, QLabel, QSizePolicy, QMenu
+from PyQt6.QtWidgets import QInputDialog, QSlider, QLabel, QSizePolicy, QMenu, QColorDialog
 from PyQt6.QtWidgets import QFileDialog, QMessageBox, QLineEdit, QDialog, QDialogButtonBox
 from PyQt6.QtWidgets import QMainWindow, QToolButton, QStatusBar, QFrame, QFormLayout, QWidget
-from PyQt6.QtGui import QShortcut, QAction
+from PyQt6.QtGui import QShortcut, QAction, QActionGroup
 from PyQt6 import QtCore, QtGui
 from PyQt6.QtCore import pyqtSlot, Qt
 from PyQt6.QtGui import QIcon
@@ -896,9 +896,14 @@ class SEE(QMainWindow):
         self.setCentralWidget(MainWidget)
         
         # ROI definition
+        # couleur/épaisseur de la ligne : modifiables via un clic droit,
+        # conservées quand la ligne est recréée
+        self.lineColor = QtGui.QColor('hotpink')
+        self.lineWidth = 2
         self.plotLine = pg.LineSegmentROI(positions=((0, 200), (200, 200)),
-                                          movable=True, angle=0, pen='w')
-        self.textLineLength = pg.TextItem(angle=0, color='w', anchor=(0.5, 1))
+                                          movable=True, angle=0,
+                                          pen=pg.mkPen(self.lineColor, width=self.lineWidth))
+        self.textLineLength = pg.TextItem(angle=0, color=self.lineColor, anchor=(0.5, 1))
         # longueur/angle cachés par défaut : affichables via un clic droit
         self.showLineInfo = False
 
@@ -1017,7 +1022,8 @@ class SEE(QMainWindow):
             
             # Recréer la ligne avec les bonnes positions
             self.plotLine = pg.LineSegmentROI(positions=(pos1, pos2),
-                                            movable=True, pen='w')
+                                            movable=True,
+                                            pen=pg.mkPen(self.lineColor, width=self.lineWidth))
             self.plotLine.sigRegionChangeFinished.connect(self.LigneChanged)
             self.p1.addItem(self.plotLine)
             self._setupLineMenu()
@@ -1041,6 +1047,42 @@ class SEE(QMainWindow):
         self.lineInfoAction.setChecked(self.showLineInfo)
         self.lineInfoAction.toggled.connect(self.toggleLineInfo)
         menu.addAction(self.lineInfoAction)
+
+        menu.addSeparator()
+        colorAction = QAction('Couleur de la ligne...', menu)
+        colorAction.triggered.connect(self.chooseLineColor)
+        menu.addAction(colorAction)
+
+        widthMenu = menu.addMenu('Épaisseur')
+        widthGroup = QActionGroup(widthMenu)
+        widthGroup.setExclusive(True)
+        for w in (1, 2, 3, 4, 5, 6, 8):
+            act = QAction(f'{w} px', widthMenu)
+            act.setCheckable(True)
+            act.setChecked(w == self.lineWidth)
+            act.triggered.connect(lambda checked, w=w: self.setLineWidth(w))
+            widthGroup.addAction(act)
+            widthMenu.addAction(act)
+        # garder une référence : sinon le groupe peut être détruit par Python
+        self.lineWidthGroup = widthGroup
+
+    def chooseLineColor(self):
+        '''ouvre le sélecteur de couleur pour la ligne (clic droit)
+        '''
+        color = QColorDialog.getColor(self.lineColor, self, 'Couleur de la ligne')
+        if color.isValid():
+            self.lineColor = color
+            self._applyLinePen()
+
+    def setLineWidth(self, width):
+        self.lineWidth = width
+        self._applyLinePen()
+
+    def _applyLinePen(self):
+        '''applique couleur/épaisseur à la ligne et au texte longueur/angle
+        '''
+        self.plotLine.setPen(pg.mkPen(self.lineColor, width=self.lineWidth))
+        self.textLineLength.setColor(self.lineColor)
 
     def toggleLineInfo(self, checked):
         self.showLineInfo = checked
