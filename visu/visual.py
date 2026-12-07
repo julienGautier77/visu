@@ -13,7 +13,7 @@ for pyqtgraph
 pip install pyqtgraph (https://github.com/pyqtgraph/pyqtgraph.git)
 conda install pyopengl 3D plot
 
-modified  : 2026/09/22
+modified  : 2026/11/20
 """
 
 import pyqtgraph as pg
@@ -42,7 +42,7 @@ from scipy.ndimage import gaussian_filter, median_filter
 from PIL import Image
 from visu.winspec import SpeFile
 from visu.visualLight import SEELIGHT
-from visu.winSuppE import WINENCERCLED
+from visu.winSuppE_LHC import WINENCERCLED
 from visu.WinCut import GRAPHCUT
 from visu.winMeas import MEAS
 from visu.WinOption import OPTION
@@ -69,6 +69,7 @@ import visu
 try:
     from laplace_server.server_lhc import ServerLHC
     from laplace_server.protocol import DEVICE_CAMERA
+    from laplace_server.utils.network_dialog import AdapterSelectDialog
     from laplace_server.server_controller import ServerController
     IS_LHC = True
     print("Running with Server LHC.")
@@ -107,9 +108,11 @@ class SEE(QMainWindow):
     signalPointing = QtCore.pyqtSignal(object)
     signalPlot = QtCore.pyqtSignal(object)
     signalCrop = QtCore.pyqtSignal(object)
-    signalSpectro = QtCore.pyqtSignal(object)
+    signalSpectro = QtCore.pyqtSignal(int, float, object)
     signalSpectroList = QtCore.pyqtSignal(object)
     signalDisplayed = QtCore.pyqtSignal(object)  # Emit when display a image
+
+    signalShotEvent = QtCore.pyqtSignal(dict) # Shot event for software trigger
 
     def __init__(self, file=None, path=None, parent=None, **kwds):
 
@@ -131,6 +134,8 @@ class SEE(QMainWindow):
         self.aboutWidget = aboutWindows.ABOUT()
         self.signalTrans = dict()  # dict to emit multivariable
         self.frameNumber = 0
+        self.timestamp = None 
+        self.shotNum = None
 
         self.threshold = 0
         self.sigma = 0
@@ -152,11 +157,13 @@ class SEE(QMainWindow):
             'spectro': False,
             'plot3d': True,
             'math': True,
+            'plottables':[]
         }
         
         # Appliquer les valeurs par défaut 
         for key, default_value in defaults.items():
             setattr(self, key, kwds.get(key, default_value))
+
 
         if "confpath" in kwds:   # confpath path.file pour le fichier ini.
             self.confpath = kwds["confpath"]
@@ -174,6 +181,9 @@ class SEE(QMainWindow):
 
         if "conf" in kwds:  # conf : le QSetting
             self.conf = kwds["conf"]
+
+        if IS_LHC:
+            self.setup_LHC_server()
 
         if self.fft:
             self.winFFT = WINFFT(conf=self.conf, name=self.name)
@@ -207,7 +217,7 @@ class SEE(QMainWindow):
 
         
         if self.spectro:
-            self.winSpectro = WINSPECTRO(parent=self,conf=self.conf)
+            self.winSpectro = WINSPECTRO(parent=self,conf=self.conf,server=self.serv, name=self.name, plottables=self.plottables)
         else:
             self.winSpectro = None
 
@@ -285,6 +295,8 @@ class SEE(QMainWindow):
 
         self.shortcut()
         self.actionButton()
+        self.actions()
+
         imageOuverture = Image.open(self.icon+'LOA.png')
         imageOuverture = np.rot90(np.array (imageOuverture),3)
         self.imh.setImage(imageOuverture, autoLevels=True, autoDownsample=True)
@@ -293,18 +305,21 @@ class SEE(QMainWindow):
         self.raise_()
         self.showNormal()
 
-        if IS_LHC:
+    def setup_LHC_server(self):        
             is_valid_port = False
             port = 1423
             server = 1
+            ip = AdapterSelectDialog.get_adapter()['address']
             while not is_valid_port:
                 try:
                     self.serv = ServerLHC(
                         name = f"Spectro {server}",
-                        address = f"tcp://*:{port}",
+                        address = f"tcp://{ip}:{port}",
                         freedom = 0,
                         device = DEVICE_CAMERA,
-                        data = {}
+                        data = {},
+                        plottables_list = self.plottables, 
+                        empty_data_after_get = True
                     )
                     is_valid_port = True
                 except Exception as e:
@@ -928,9 +943,6 @@ class SEE(QMainWindow):
         self.cursor1.sigPositionChanged.connect(self.CursorsChanged)
         self.cursor2.sigPositionChanged.connect(self.CursorsChanged)
 
-        # if self.plot3D is True:
-        #     self.box3d.clicked.connect(self.Graph3D)
-
         self.winPref.closeEventVar.connect(self.ScaleImg)
         self.winLambda.signalChange.connect(self.lambdaChanged)
 
@@ -941,6 +953,37 @@ class SEE(QMainWindow):
         if self.parent is not None:
             #  to display a image when receive parent signal
             self.parent.signalData.connect(self.newDataReceived)
+
+    def actions(self):
+        print(f'Configuring Thread Signals')
+        self.winOpt.configure_ThreadSignals.connect(self.connect_signals)
+        # Set data from spectrometer analysis on Server Controller 
+        if self.winSpectro:
+            self.winSpectro.signalSpectroDict.connect(self.set_data) 
+            
+
+    def connect_signals(self, status: bool):
+        if status:
+            try: 
+                self.winOpt.threadClient_ShotReceived.connect(self.shot_event)
+            except Exception as e:
+                print(f'Could not connect to threadClient signal: {e}')
+        else :
+            try: 
+                self.winOpt.threadClient_ShotReceived.disconnect(self.shot_event)
+            except Exception as e:
+                print(f'Could not disconnect from threadClient signal: {e}')
+
+        self.winOpt.newShotNumber.connect(lambda shotnum: self.__setattr__('shotNum', shotnum))
+
+            
+    def set_data(self, payload: dict) -> None:
+        print(f'Data dict (payload) from spectro: {payload}')
+        self.serv.set_data(payload)
+
+    def shot_event(self, payload: dict):
+        self.signalShotEvent.emit(payload)
+        
 
     def fullScreen(self):
         if self.fullscreen is False:
@@ -1759,7 +1802,7 @@ class SEE(QMainWindow):
             self.signalCrop.emit(self.cropImg)
         if self.spectro is True: 
             if self.winSpectro.isWinOpen is True:
-                self.signalSpectro.emit(self.data)
+                self.signalSpectro.emit(self.shotNum, self.timestamp, self.data)
 
         self.signalDisplayed.emit(True)
         
@@ -2239,16 +2282,6 @@ class SEE(QMainWindow):
             self.checkBoxBg.setIcon(QtGui.QIcon(self.icon+"user.png"))
             self.checkBoxBg.setText('Background soustraction Off')
 
-    def updateServer(self):
-        if IS_LHC:
-            if self.winSpectro:
-                data = {
-                    "state": "running", 
-                    "data":self.winSpectro.data_dict,
-                    "name":"spectrum"
-                }
-                self.serv.set_data(data)
-
     def StreamingIcon(self):
         if self.checkBoxStream.isChecked():
             self.checkBoxStream.setIcon(QtGui.QIcon(self.icon+"antennaOn.png"))
@@ -2626,11 +2659,16 @@ class SEE(QMainWindow):
         msg.setWindowTitle("Update")
         msg.exec()
 
+    @pyqtSlot(object, float)
     @pyqtSlot(object)
-    def newDataReceived(self, data):
+    def newDataReceived(self, data, timestamp: float= None):
         '''
             Do display and save origin data when new Displadata signal is  sent to  visu
         '''
+        if timestamp:
+            self.timestamp = timestamp
+        print(f'Timestamp from newdataReceived: {timestamp}')
+
         self.data = data
         self.ImgFrame.animateClick()  # change icon data when receive image
         if self.flipButton.isChecked() == 1 and self.flipButtonVert.isChecked() == 1:
@@ -2650,7 +2688,6 @@ class SEE(QMainWindow):
         self.dataOrg = self.data
 
         self.Display(self.data)
-        self.updateServer()
         self.frameName.setText(f'{self.frameNumber}')
         self.frameNumber = self.frameNumber + 1
 
@@ -2858,7 +2895,7 @@ class SEE(QMainWindow):
 
     def spectroFunct(self):
         self.open_widget(self.winSpectro)
-        self.signalSpectro.emit(self.data)
+        self.signalSpectro.emit(self.shotNum, self.timestamp, self.data)
 
     def closeEvent(self, event):
         self.close()
@@ -2866,6 +2903,10 @@ class SEE(QMainWindow):
         event.accept
 
     def close(self):
+        try:
+            self.winOpt.teardown_threadClient()
+        except Exception as e :
+            print(f'Could not tear down THREADCLIENT instance: {e}')
 
         # when the window is closed
         if self.encercled is True:
@@ -3087,7 +3128,6 @@ class DialogColorBar(QDialog):
         self.isWinOpen = False
         time.sleep(0.1)
         event.accept()
-
 
 def runVisu(file=None, path=None):
     from pyqtgraph.Qt.QtWidgets import QApplication

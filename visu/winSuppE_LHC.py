@@ -78,9 +78,7 @@ class WINENCERCLED(QWidget):
         x = np.arange(0, self.dimx)
         y = np.arange(0, self.dimy)
         y, x = np.meshgrid(y, x)
-        # self.data = (40*np.random.rand(self.dimx, self.dimy)).round()
-        
-        # path_focal_spot = "C:/Users/APPLI/Downloads/Focal_spot_laser/TachFocale_0001.TIFF"
+
         p = pathlib.Path(__file__)
         path_focal_spot = str(p.parent) + sepa + "tmp_TachFocale_0001.TIFF" # "C:/Users/APPLI/Documents/GitHub/camera_dummyClass/tmp_TachFocale_0001.TIFF"
         im = np.array(Image.open(path_focal_spot)).T
@@ -260,19 +258,7 @@ class WINENCERCLED(QWidget):
         self.brightnessBox.setValue(self.brightnessSlider.value()) 
         grid_layout_brightness.addWidget(self.brightnessBox, 2, 1)
         vbox1.addLayout(grid_layout_brightness)
-        # vbox1.addWidget(self.brightnessSlider)
 
-        # FWHM
-        # self.r1xBox = QSpinBox()
-        # self.r1xBox.setMaximum(2000)
-        # LabelR1y = QLabel('fwhm Y/0.85')
-        # LabelR1y.setStyleSheet("color:green;font:14pt")
-        # self.r1yBox = QSpinBox()
-        # self.r1yBox.setMaximum(2000)
-
-        # grid_layout1.addWidget(self.r1xBox, 13, 1)
-        # grid_layout1.addWidget(LabelR1y, 14, 0)
-        # grid_layout1.addWidget(self.r1yBox, 14, 1)
 
         ### image and curves #########################################################
         vbox2 = QVBoxLayout()
@@ -362,8 +348,6 @@ class WINENCERCLED(QWidget):
         # block the mouse
         self.circle.sigRegionChangeFinished.connect(self.energSouris)  # modification of the size of the circle
 
-        # self.r1xBox.editingFinished.connect(self.Rayon)  # w.r1Box.returnPressed.connect(Rayon)# rayon change a la main
-        # self.r1yBox.editingFinished.connect(self.Rayon)
         self.radiusCircle.valueChanged.connect(self.Rayon)  # w.r1Box.returnPressed.connect(Rayon)# rayon change a la main
 
         # shortcut block and unblock
@@ -462,27 +446,10 @@ class WINENCERCLED(QWidget):
         self.radiusCircle.setValue(radius)
         
         if self.checkBoxAuto.isChecked() is False:
-            # self.r1xBox.setValue((int(s1[0]/2)))
-            # self.r1yBox.setValue((int(s1[1]/2)))
-            # self.r1x = int(s1[0]/2)
-            # self.r1y = int(s1[1]/2)
             if self.isBlock is True:
                 self.computeIntensity()
 
-    # def Rayon(self): 
-    #     """changement rayon dans les box
-    #     """
-    #     if self.checkBoxAuto.isChecked() is False:
-    #         if self.r1xBox.hasFocus():
-    #             self.r1x = (float(self.r1xBox.text()))
-    #             self.circle.setSize([2*self.r1x, 2*self.r1y])
-    #         if self.r1yBox.hasFocus():
-    #             self.r1y = (float(self.r1yBox.text()))
-    #             self.circle.setSize([2*self.r1x, 2*self.r1y])
-            
-    #         self.circle.setPos([self.xec-(self.r1x), self.yec-(self.r1y)])
-    #         if self.isBlock is True:
-    #             self.computeIntensity()
+
     
     def Rayon(self): 
         """changement rayon dans les box
@@ -506,9 +473,6 @@ class WINENCERCLED(QWidget):
     def computeIntensity(self):
         
         if self.checkBoxAuto.isChecked():
-            # self.r1xBox.setValue(int(self.r1x))
-            # self.r1yBox.setValue(int(self.r1y))
-            # nbG = 2  # ré= 2 fois r1 pour le grand cercle
             self.rxFixed = self.rx
             self.ryFixed = self.ry
 
@@ -516,16 +480,7 @@ class WINENCERCLED(QWidget):
                                  2 * self.rxFixed]) # but it's to small so double the size
             self.circle.setPos([self.xec - self.rxFixed, 
                                 self.yec - self.rxFixed]) # center the circle
-        # else:
-        #     self.rxFixed = self.rxFixed
-        #     self.ryFixed = self.ryFixed
-        #     self.circle.setSize([2 * self.rxFixed, 
-        #                          2 * self.ryFixed]) # size = diameter = 2 * radius
-        #     self.circle.setPos([self.xec - self.rxFixed, 
-        #                         self.yec - self.ryFixed]) # center the circle
-            # self.r1x = self.r1x
-            # self.r1y = self.r1y
-                # get calibration value
+
         
         pixelX = 1 / self.calibrationX.value() # px / um
         pixelY = 1 / self.calibrationY.value() # px / um
@@ -573,12 +528,15 @@ class WINENCERCLED(QWidget):
         self.intensityDisk.setText(f"{intensity_disk:.2f}")
 
         # intensity gaussian:
-        fwhm_x_cm = (self.fwhmX / pixelX) * 1e-4
-        fwhm_y_cm = (self.fwhmY / pixelY) * 1e-4
-        area_fwhm_cm2 = fwhm_x_cm * fwhm_y_cm
-        wprod_cm2 = area_fwhm_cm2 * (self.FWHM_TO_GAUSS ** 2)
-        intensity_gaussian = 2.0 * peakPowerTW / (np.pi * wprod_cm2) * 1e-6 # 10^18 W/cm2
-        self.intensityFWHM.setText(f"{intensity_gaussian:.2f}") # update the layout
+        if self.fwhmX is not None and self.fwhmY is not None: 
+            fwhm_x_cm = (self.fwhmX / pixelX) * 1e-4
+            fwhm_y_cm = (self.fwhmY / pixelY) * 1e-4
+            area_fwhm_cm2 = fwhm_x_cm * fwhm_y_cm
+            wprod_cm2 = area_fwhm_cm2 * (self.FWHM_TO_GAUSS ** 2)
+            intensity_gaussian = 2.0 * peakPowerTW / (np.pi * wprod_cm2) * 1e-6 # 10^18 W/cm2
+            self.intensityFWHM.setText(f"{intensity_gaussian:.2f}") # update the layout
+        else :
+            self.intensityFWHM.setText(f"None") # update the layout
 
 
     def Display(self, data):
@@ -708,31 +666,9 @@ class WINENCERCLED(QWidget):
         self.hist.setHistogramRange(xmin, xmax)
 
     def paletteup(self):
-        # levels = self.imh.getLevels()
-        # if levels[0] is None:
-        #     xmax = self.data.max()
-        #     xmin = self.data.min()
-        # else:
-        #     xmax = levels[1]
-        #     xmin = levels[0]
-            
-        # self.imh.setLevels([xmin, xmax - (xmax - xmin) / 10])
-        # # self.hist.setImageItem(self.imh,clear=True)
-        # self.hist.setHistogramRange(xmin, xmax)
         self.brightnessSlider.setValue(self.brightnessSlider.value() + 1)
 
     def palettedown(self):
-        # levels = self.imh.getLevels()
-        # if levels[0] is None:
-        #     xmax = self.data.max()
-        #     xmin = self.data.min()
-        # else:
-        #     xmax = levels[1]
-        #     xmin = levels[0]
-            
-        # self.imh.setLevels([xmin, xmax + (xmax - xmin) / 10])
-        # # hist.setImageItem(imh,clear=True)
-        # self.hist.setHistogramRange(xmin, xmax)
         self.brightnessSlider.setValue(self.brightnessSlider.value() - 1)
 
     def roiBackChanged(self):

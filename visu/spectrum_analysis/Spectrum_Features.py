@@ -30,15 +30,12 @@ def electron_charge(energy: np.ndarray, data_counts: np.ndarray):
     return np.sum(np.diff(energy) * data_counts[1:])
 
 
-def build_dict(energy: np.ndarray, data: np.ndarray, shotNum: int, energy_bounds):
+def build_dict(energy: np.ndarray, data: np.ndarray, energy_bounds):
     low, high = find_indices(energy, energy_bounds)
     energy = energy[low:high]
     data = data[low:high]
     mean_energy, std_energy = weighted_avg_and_std(energy, data)
     charge = electron_charge(energy, data)
+    data_dict = {'Std energy': std_energy, 'Mean energy': mean_energy, 'Charge': charge}
 
-    data_dict = dict((('Std energy', std_energy),
-                      ('Mean energy', mean_energy),
-                      ('Charge', charge),
-                      ('Shot number', shotNum)))
     return data_dict

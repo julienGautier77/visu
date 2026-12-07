@@ -7,6 +7,7 @@ Spectrum deconvolution + make data available for diagServ
 """
 from PyQt6.QtWidgets import QApplication
 from PyQt6 import QtCore
+from PyQt6.QtCore import pyqtSlot
 import sys
 import numpy as np
 import qdarkstyle
@@ -24,7 +25,7 @@ sepa = os.sep
 class WINSPECTRO(Build_Interface.Spectrometer_Interface):
     signalSpectroDict = QtCore.pyqtSignal(object)
 
-    def __init__(self, parent=None, file=None, conf=None, name='VISU', **kwds):
+    def __init__(self, parent=None, file=None, conf=None, name:str='VISU', server = None, **kwds):
         '''
         class WINSPECTRO inherits interface from Build_Interface.Spectrometer_Interface
         :param parent:
@@ -33,15 +34,25 @@ class WINSPECTRO(Build_Interface.Spectrometer_Interface):
         :param name:
         :param kwds:
         '''
-        
+
+        defaults = {
+            'plottables':[]
+        }
+
+        for key, default_value in defaults.items():
+            setattr(self, key, kwds.get(key, default_value))
+
+
         super().__init__()
         self.name = name
         self.parent = parent
         p = pathlib.Path(__file__)
         self.icon = str(p.parent) + sepa + 'icons' + sepa
         self.default_deconv_calib = str(p.parent) + sepa
+        
         self.data_dict = {}
-
+        if server:
+            print(f'WINSPECTRO: LHC server was initialized')
         # (Main window setup from parent class)
 
         # Load calibration data
@@ -121,7 +132,9 @@ class WINSPECTRO(Build_Interface.Spectrometer_Interface):
     #####################################################################
     #       Display and generate data for DiagServ (dictionary)
     #####################################################################
-    def Display(self, data):
+    @pyqtSlot(int, float, object)
+    @pyqtSlot(object)
+    def Display(self, shotNum, timestamp, data):
 
                         
         # Deconvolve and display 2D data
@@ -138,18 +151,15 @@ class WINSPECTRO(Build_Interface.Spectrometer_Interface):
         if self.stack_graphs_toggle.isChecked() == False:
             self.dnde_image.clear()      
         self.dnde_image.plot(self.deconvolved_spectrum.energy, self.deconvolved_spectrum.integrated_spectrum)
-        self.spectro_dict(["test0", "test1"])
+        self.spectro_dict(shotNum, timestamp)
 
-    def spectro_dict(self, temp_dataArray):
-        print("spectro_dict method is called")
-        # Creation of dictionary to pass to diagServ ; cut energy from interface to remove noise
+    def spectro_dict(self, shotNum, timestamp):
+
         self.spectro_data_dict = Spectrum_Features.build_dict(self.deconvolved_spectrum.energy,
                                                               self.deconvolved_spectrum.integrated_spectrum,
-                                                              temp_dataArray[1],
                                                               energy_bounds=[self.min_cutoff_energy_ctl.value(),
                                                                              self.max_cutoff_energy_ctl.value()])
-  
-
+ 
         # Display values on interface
         if self.spectro_data_dict['Charge'] < 0.7:
             self.mean_energy_ind.setValue(1e-6)
@@ -161,7 +171,18 @@ class WINSPECTRO(Build_Interface.Spectrometer_Interface):
             self.mean_energy_ind.setValue(self.spectro_data_dict['Mean energy'])
             self.stdev_energy_ind.setValue(self.spectro_data_dict['Std energy'])
             self.charge_ind.setValue(self.spectro_data_dict['Charge'])
-        self.signalSpectroDict.emit(self.spectro_data_dict)  # Signal for diagServ
+
+        data_dict = {'shot_number': shotNum, 
+                    'time': timestamp,
+                    'name': self.name,
+                    'plottables':{}}
+        
+        for plottable, value in self.spectro_data_dict.items():
+            print(f'Plottable: {plottable}, value: {value}')
+            if plottable in self.plottables:
+                data_dict['plottables'][plottable] = value
+        
+        self.signalSpectroDict.emit(data_dict)  # Signal for LHCServer
 
 
 if __name__ == "__main__":

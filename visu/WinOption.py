@@ -26,6 +26,11 @@ class OPTION(QWidget):
     closeEventVar = QtCore.pyqtSignal(bool)
     emitChangeScale = QtCore.pyqtSignal(bool)
     emitChangeRot = QtCore.pyqtSignal(bool)
+    newShotNumber = QtCore.pyqtSignal(int)
+
+    # Signals for software trigger
+    configure_ThreadSignals = QtCore.pyqtSignal(bool)
+    threadClient_ShotReceived = QtCore.pyqtSignal(dict)
 
     def __init__(self, conf=None, name='VISU',parent=None):
         
@@ -154,11 +159,13 @@ class OPTION(QWidget):
             
     def TirNumberChange(self):
         self.tirNumber = self.tirNumberBox.value()
+        self.newShotNumber.emit(self.tirNumber)
         self.conf.setValue(self.name+"/tirNumber", self.tirNumber)
         self.conf.sync()
         
     def setTirNumber(self, tirNumber):
         self.tirNumber = tirNumber
+        self.newShotNumber.emit(self.tirNumber)
         self.tirNumberBox.setValue(self.tirNumber)
  
     def selectBg(self):
@@ -213,24 +220,102 @@ class OPTION(QWidget):
             msg.setWindowFlags(QtCore.Qt.WindowType.WindowStaysOnTopHint)
             msg.exec_()
     
+    # def checkBoxServerChange(self):
+        
+    #     if self. checkBoxServer.isChecked():
+    #         # print('start number of shot Client')
+    #         self.threadClient = THREADCLIENT(self)
+    #         self.threadClient.start()
+    #         self.threadClient.newShotnumber.connect(self.receiveNewNumber)
+    #         self.threadClient.pathSignal.connect(self.receiveNewPath)
+    #         self.threadClient.autoSignal.connect(self.receiveAuto)
+    #     else:
+    #         #self.threadClient.stopClientThread()
+    #         print(f'Disconnecting signals and deleting ThreadClient instance')
+    #         self.teardown_threadClient()
+
     def checkBoxServerChange(self):
         
-        if self. checkBoxServer.isChecked():
+        if self.checkBoxServer.isChecked():
+            print(f'Creating THEADCLIENT instance')
             # print('start number of shot Client')
             self.threadClient = THREADCLIENT(self)
             self.threadClient.start()
             self.threadClient.newShotnumber.connect(self.receiveNewNumber)
             self.threadClient.pathSignal.connect(self.receiveNewPath)
             self.threadClient.autoSignal.connect(self.receiveAuto)
+            self.threadClient.receivedTrigger.connect(self.threadClient_ShotReceived)
+            # VISU signal can only be configured once thread was created
+            self.configure_ThreadSignals.emit(True)
+
         else:
             # print('close client')
-            self.threadClient.stopClientThread()
+            #self.threadClient.stopClientThread()
+            print(f'Disconnecting signals and deleting ThreadClient instance')
+            self.teardown_threadClient()
+
+
+    def teardown_threadClient(self):
+        if self.threadClient is None:
+            return
+
+        # 1. Unconfigure VISU-side signals that were set up in configure_ThreadSignals
+        self.configure_ThreadSignals.emit(False)
+
+        # 2. Disconnect all connected signals
+        try:
+            self.threadClient.newShotnumber.disconnect(self.receiveNewNumber)
+            self.threadClient.pathSignal.disconnect(self.receiveNewPath)
+            self.threadClient.autoSignal.disconnect(self.receiveAuto)
+            self.threadClient.receivedTrigger.disconnect(self.threadClient_ShotReceived)
+        except (RuntimeError, TypeError):
+            pass  # already disconnected 
+
+        # 3. Quit thread
+
+        self.threadClient.quit()          # if it relies on the event loop
+
+        # 4. Wait for it to actually finish 
+        if not self.threadClient.wait(3000):  # 3 s timeout, ms
+            self.threadClient.terminate()     # last resort, unsafe — log this!
+            self.threadClient.wait()
+
+        # 5. Schedule deletion, then drop the reference
+        self.threadClient.deleteLater()
+        self.threadClient = None
     
     def receiveNewNumber(self, nbShot):
         self.tirNumberBox.setValue(nbShot)
+        self.newShotNumber.emit(self.tirNumber)
         
     def receiveNewPath(self,path):
         self.pathBox.setText(path)
+
+    # def receiveAuto(self,auto):
+    #     self.auto = auto
+    #     if auto == 'True':
+    #         auto = True
+    #     else : 
+    #         auto = False 
+        
+    #     self.parent.checkBoxAutoSave.setChecked(auto)  # on passe en auto save sur visu 
+    #     self.parent.autoSaveColor()
+    #     if self.parent.parent is not None:
+    #         # quand on passe en mode auto save la camera si elle existe passe aussi en mode trig et en play
+    #         try: 
+    #             if auto == True:
+    #                 self.parent.parent.trigg.setCurrentIndex(1)
+    #                 # time.sleep(0.1)
+    #                 self.parent.parent.runButton.click()
+    #                 self.modeTrig = True
+    #             else:
+    #                 if self.modeTrig == True: # quand on decoche le mode autosave camera en mode free run 
+    #                     #  on stop 1 fois mais apress on peut faire play sur la camera 
+    #                     self.parent.parent.stopButton.click()
+    #                     self.modeTrig = False
+    #                 # self.parent.parent.trigg.setCurrentIndex(0)
+    #         except Exception as e:
+    #             print('error auto play or stop', e)
 
     def receiveAuto(self,auto):
         self.auto = auto
@@ -238,17 +323,21 @@ class OPTION(QWidget):
             auto = True
         else : 
             auto = False 
-        
+
         self.parent.checkBoxAutoSave.setChecked(auto)  # on passe en auto save sur visu 
         self.parent.autoSaveColor()
         if self.parent.parent is not None:
             # quand on passe en mode auto save la camera si elle existe passe aussi en mode trig et en play
             try: 
                 if auto == True:
-                    self.parent.parent.trigg.setCurrentIndex(1)
-                    # time.sleep(0.1)
-                    self.parent.parent.runButton.click()
+                    if self.parent.parent.trigg.currentIndex() == 2:
+                        self.parent.parent.runButton.click()
+
+                    else: 
+                        self.parent.parent.trigg.setCurrentIndex(1)
+                        self.parent.parent.runButton.click()
                     self.modeTrig = True
+
                 else:
                     if self.modeTrig == True: # quand on decoche le mode autosave camera en mode free run 
                         #  on stop 1 fois mais apress on peut faire play sur la camera 
@@ -273,6 +362,8 @@ class THREADCLIENT(QtCore.QThread):
     newShotnumber = Signal(int)   # Signal pour le numéro de tir
     pathSignal = Signal(str)      # Signal pour le path
     autoSignal = Signal(str)      # Signal pour autosave
+
+    receivedTrigger = QtCore.pyqtSignal(dict)   # Software trig signal
     
     def __init__(self, parent):
         super(THREADCLIENT, self).__init__(parent)
@@ -385,7 +476,7 @@ class THREADCLIENT(QtCore.QThread):
                         if self.context:
                             self.context.term()
                         self.parent.checkBoxServer.setChecked(False)
-                        time.sleep(1)
+                        time.sleep(0.1)
                         break
 
                 # Petite pause pour ne pas surcharger le CPU
@@ -451,6 +542,8 @@ class THREADCLIENT(QtCore.QThread):
         # Émettre le signal si le numéro a changé
         if int(self.parent.tirNumberBox.value()) != nbshot:
             self.newShotnumber.emit(nbshot)
+
+        self.receivedTrigger.emit(event) # Trigger received event, connect to visual
         
     
     def _handle_config_event(self, event):
