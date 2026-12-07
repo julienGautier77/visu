@@ -313,7 +313,7 @@ class SEE(QMainWindow):
             while not is_valid_port:
                 try:
                     self.serv = ServerLHC(
-                        name = f"Spectro {server}",
+                        name = f"{self.name}",
                         address = f"tcp://{ip}:{port}",
                         freedom = 0,
                         device = DEVICE_CAMERA,
