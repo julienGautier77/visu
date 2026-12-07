@@ -222,6 +222,7 @@ class OPTION(QWidget):
             self.threadClient.newShotnumber.connect(self.receiveNewNumber)
             self.threadClient.pathSignal.connect(self.receiveNewPath)
             self.threadClient.autoSignal.connect(self.receiveAuto)
+            self.threadClient.cameraSignal.connect(self.receiveCameraCommand)
         else:
             # print('close client')
             self.threadClient.stopClientThread()
@@ -258,6 +259,23 @@ class OPTION(QWidget):
             except Exception as e:
                 print('error auto play or stop', e)
 
+    def receiveCameraCommand(self, action):
+        '''ordre Play / Stop envoye par le serveur de tir (boutons Play/Stop)
+        on clique sur le bouton run ou stop de la camera si elle existe.
+        Un bouton desactive (deja en acquisition / deja arrete) ignore le clic.
+        '''
+        cam = getattr(self.parent, 'parent', None) if self.parent is not None else None
+        if cam is None:
+            print('server camera command ignored (no camera) :', action)
+            return
+        try:
+            if action == 'play':
+                cam.runButton.click()
+            elif action == 'stop':
+                cam.stopButton.click()
+        except Exception as e:
+            print('error camera command', action, e)
+
     def closeEvent(self, event):
         """ when closing the window
         """
@@ -273,7 +291,8 @@ class THREADCLIENT(QtCore.QThread):
     newShotnumber = Signal(int)   # Signal pour le numéro de tir
     pathSignal = Signal(str)      # Signal pour le path
     autoSignal = Signal(str)      # Signal pour autosave
-    
+    cameraSignal = Signal(str)    # Signal ordre camera 'play' / 'stop'
+
     def __init__(self, parent):
         super(THREADCLIENT, self).__init__(parent)
         self.parent = parent
@@ -313,6 +332,7 @@ class THREADCLIENT(QtCore.QThread):
             self.sub_socket.setsockopt_string(zmq.SUBSCRIBE, "CONFIG")     # Mises à jour path/autosave
             self.sub_socket.setsockopt_string(zmq.SUBSCRIBE, "REGISTERED") # Confirmation d'enregistrement client
             self.sub_socket.setsockopt_string(zmq.SUBSCRIBE, "HEARTBEAT")  # Heartbeat serveur pour gerer si deconnection
+            self.sub_socket.setsockopt_string(zmq.SUBSCRIBE, "CAMERA")     # Ordre play/stop camera
 
             # Socket PUB pour envoyer notre enregistrement
             self.pub_socket = self.context.socket(zmq.PUB)
@@ -366,6 +386,9 @@ class THREADCLIENT(QtCore.QThread):
                         last_heartbeat = time.time()  # Reset heartbeat
                     elif topic == "REGISTERED":
                         self._handle_registered_event(event)
+                        last_heartbeat = time.time()  # Reset heartbeat
+                    elif topic == "CAMERA":
+                        self._handle_camera_event(event)
                         last_heartbeat = time.time()  # Reset heartbeat
                     elif topic == "HEARTBEAT":
                         last_heartbeat = time.time()
@@ -484,6 +507,17 @@ class THREADCLIENT(QtCore.QThread):
                 self.autoSignal.emit(autosave)
                 # print(f"Autosave updated to: {autosave}")
     
+    def _handle_camera_event(self, event):
+        """
+        Ordre camera 'play' / 'stop' envoye par le serveur de tir
+        """
+        client_id = event.get('client_id')
+        if client_id and client_id != self.client_id:
+            return  # Pas pour nous
+        action = event.get('action')
+        if action in ('play', 'stop'):
+            self.cameraSignal.emit(action)
+
     def _cleanup(self):
         """Nettoyer les ressources"""
         try:
