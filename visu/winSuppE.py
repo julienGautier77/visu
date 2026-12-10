@@ -1056,6 +1056,13 @@ class WINENCERCLED(QWidget):
             # théoriques attendus pour une gaussienne parfaite.
             self.r1x = self.fwhmX * 0.849
             self.r1y = self.fwhmY * 0.849
+            # FWHM aberrante (bruit, fit divergent, NaN) : la ROI 2 (4 x r1)
+            # peut devenir énorme et getArrayRegion/interpolateArray alloue
+            # alors plusieurs Go (jusqu'à saturer la mémoire). On borne r1
+            # pour que la ROI 2 ne dépasse pas l'image.
+            r1max = max(1., max(self.dimx, self.dimy) / 4)
+            self.r1x = float(np.clip(np.nan_to_num(self.r1x, nan=1.), 1., r1max))
+            self.r1y = float(np.clip(np.nan_to_num(self.r1y, nan=1.), 1., r1max))
             self.r1xBox.setValue(round(self.r1x * stepX, 2))
             self.r1yBox.setValue(round(self.r1y * stepY, 2))
             nbG = 2  # ré= 2 fois r1 pour le grand cercle
