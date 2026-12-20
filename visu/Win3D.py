@@ -18,6 +18,7 @@ import time
 from PyQt6.QtCore import pyqtSlot
 import numpy as np
 import pathlib
+from visu.settings import confVisuPath
 import pyqtgraph.opengl as gl
 
 
@@ -40,7 +41,7 @@ class GRAPH3D(QMainWindow):
         self.path = None
         self.axisOn = False
         if conf is None:
-            self.conf = QtCore.QSettings(str(p.parent / 'confVisu.ini'), QtCore.QSettings.IniFormat)
+            self.conf = QtCore.QSettings(confVisuPath(), QtCore.QSettings.Format.IniFormat)
         else:
             self.conf = conf
 
@@ -121,4 +122,4 @@ if __name__ == "__main__":
     e = GRAPH3D()
     e.Plot3D(data=z)
     e.show()
-    appli.exec_()
+    appli.exec()

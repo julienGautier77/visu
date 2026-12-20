@@ -171,4 +171,4 @@ if __name__ == "__main__":
     file= str(pathlib.Path(__file__).parents[0])+'/tir_025.TIFF'
     e =WINSPECTRO(name='VISU', file=file)
     e.show()
-    appli.exec_()
+    appli.exec()

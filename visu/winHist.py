@@ -16,6 +16,7 @@ import sys
 import os
 from PyQt6.QtGui import QIcon
 import pathlib
+from visu.settings import confVisuPath
 
 
 class HISTORY(QMainWindow):
@@ -29,7 +30,7 @@ class HISTORY(QMainWindow):
         p = pathlib.Path(__file__)
         sepa = os.sep
         if conf is None:
-            self.conf = QtCore.QSettings(str(p.parent / 'confVisu.ini'), QtCore.QSettings.Format.IniFormat)
+            self.conf = QtCore.QSettings(confVisuPath(), QtCore.QSettings.Format.IniFormat)
         else:
             self.conf = conf
         self.confMot = confMot   
@@ -105,4 +106,4 @@ if __name__ == "__main__":
     appli.setStyleSheet(qdarkstyle.load_stylesheet(qt_api='pyqt6'))
     e = HISTORY()
     e.show()
-    appli.exec_()
+    appli.exec()

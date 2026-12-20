@@ -25,6 +25,7 @@ import pylab
 import os
 from scipy.ndimage import gaussian_filter
 import pathlib
+from visu.settings import confVisuPath
 from scipy import ndimage
 from collections import deque
 
@@ -169,7 +170,7 @@ class WINPOINTING(QMainWindow):
         self.parent = parent
         p = pathlib.Path(__file__)
         if conf is None:
-            self.conf = QtCore.QSettings(str(p.parent / 'confVisu.ini'), QtCore.QSettings.Format.IniFormat)
+            self.conf = QtCore.QSettings(confVisuPath(), QtCore.QSettings.Format.IniFormat)
         else:
             self.conf = conf
         

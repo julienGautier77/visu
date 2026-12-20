@@ -19,6 +19,7 @@ import time
 import numpy as np
 import qdarkstyle  # pip install qdakstyle https://github.com/ColinDuquesnoy/QDarkStyleSheet  sur conda
 import pathlib
+from visu.settings import confVisuPath
 
 from PyQt6.QtWidgets import (QApplication, QVBoxLayout, QWidget,
                               QLabel, QSizePolicy, QMenu, QMessageBox,
@@ -58,7 +59,7 @@ class WINFFT(QMainWindow):
         self.name = name
         p = pathlib.Path(__file__)
         if conf is None:
-            self.conf = QtCore.QSettings(str(p.parent / 'confVisu.ini'), QtCore.QSettings.Format.IniFormat)
+            self.conf = QtCore.QSettings(confVisuPath(), QtCore.QSettings.Format.IniFormat)
         else:
             self.conf = conf
         sepa = os.sep
@@ -812,7 +813,7 @@ class WINFFT(QMainWindow):
 
         if not fileOpen:
             chemin = self.conf.value(self.name + "/path")
-            fname = QFileDialog.getOpenFileName(self, "Open File", chemin, "Images (*.txt *.spe *.TIFF *.sif *.tif);;Text File(*.txt);;Ropper File (*.SPE);;Andor File(*.sif);; TIFF file(*.TIFF)")
+            fname = QFileDialog.getOpenFileName(self, "Open File", chemin, "Images (*.txt *.spe *.TIFF *.tiff *.tif *.TIF *.sif);;Text File(*.txt);;Ropper File (*.SPE);;Andor File(*.sif);; TIFF file(*.TIFF *.tiff *.tif *.TIF)")
             fichier = fname[0]
             if not fichier:
                 return

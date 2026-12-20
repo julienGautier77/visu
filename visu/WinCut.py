@@ -21,6 +21,7 @@ from PyQt6.QtGui import QIcon
 from PyQt6.QtCore import Qt
 import numpy as np
 import pathlib
+from visu.settings import confVisuPath
 from scipy.optimize import curve_fit
 from scipy.ndimage import gaussian_filter
 from scipy.interpolate import splrep, sproot
@@ -443,10 +444,10 @@ class WINDOWMEAS(QWidget):
                     xxx = axis
                 
                 try:
-                    fwhmValue = self.fwhm(xxx, cutData)[0]
-                except:
+                    fwhmValue = round(self.fwhm(xxx, cutData)[0], 3)
+                except Exception:  # no FWHM found (fwhm returns None)
                     fwhmValue = ''
-                self.table.setItem(7, 0, QTableWidgetItem(str(round(fwhmValue, 3))))
+                self.table.setItem(7, 0, QTableWidgetItem(str(fwhmValue)))
             else:
                 self.table.setVerticalHeaderLabels(('Max', 'Min', 'x max', 'x min', 'Mean', 'PV', 'Std'))
                 self.table.setRowCount(7)
@@ -458,8 +459,8 @@ class WINDOWMEAS(QWidget):
         try:
             s = splrep(x, y - half_max, k=order)
             roots = sproot(s)
-        except:
-            roots = 0
+        except Exception:  # spline fit failed : no FWHM (returns None)
+            roots = []
         
         if len(roots) > 2:
             pass
@@ -514,7 +515,7 @@ class GRAPHCUT(QMainWindow):
         ]
         
         if conf is None:
-            self.conf = QtCore.QSettings(str(p.parent / 'confVisu.ini'), QtCore.QSettings.Format.IniFormat)
+            self.conf = QtCore.QSettings(confVisuPath(), QtCore.QSettings.Format.IniFormat)
         else:
             self.conf = conf
 
@@ -955,18 +956,9 @@ class GRAPHCUT(QMainWindow):
     def PLOTSIG(self, P):
         
         cutData = P['data']
-        try:
-            axis = P['axis']
-        except:
-            axis = None
-        try:
-            label = P['label']
-        except:
-            label = None
-        try:
-            labelY = P['labelY']
-        except:
-            labelY = None
+        axis = P.get('axis')
+        label = P.get('label')
+        labelY = P.get('labelY')
                 
         self.PLOT(cutData, axis=axis, label=label, labelY=labelY)
     
@@ -1244,7 +1236,7 @@ class GRAPHCUT(QMainWindow):
                     xxx = np.arange(0, int(self.dimx), 1)
                 else:
                     xxx = self.axis
-            except:
+            except Exception:
                 if self.axis.any is None:
                     xxx = np.arange(0, int(self.dimx), 1)
                 else:
@@ -1253,7 +1245,7 @@ class GRAPHCUT(QMainWindow):
                 Datafwhm, xDataMax = self.fwhm(xxx, self.cutData)
                 xmaxx = self.cutData.max()
                 ymaxx = self.cutData[int(xmaxx)]
-            except:
+            except Exception:
                 xmaxx, ymaxx, Datafwhm = 0, 0, 0
               
             init_vals = [ymaxx, xmaxx, Datafwhm, 0]
@@ -1261,7 +1253,7 @@ class GRAPHCUT(QMainWindow):
                 best_vals, covar = curve_fit(self.gauss, xxx, gaussian_filter(self.cutData, 5), p0=init_vals)
                 y_fit = self.gauss(xxx, best_vals[0], best_vals[1], best_vals[2], best_vals[3])
                 self.pFit.setData(x=xxx, y=y_fit)
-            except:
+            except Exception:
                 y_fit = [0]
                 self.pFit.setData(x=[], y=[], clear=True)
             
@@ -1288,8 +1280,8 @@ class GRAPHCUT(QMainWindow):
         try:
             s = splrep(x, y - half_max, k=order)
             roots = sproot(s)
-        except:
-            roots = 0
+        except Exception:  # spline fit failed : no FWHM (returns None)
+            roots = []
         
         if len(roots) > 2:
             pass

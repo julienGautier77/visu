@@ -21,6 +21,7 @@ from PyQt6.QtCore import Qt, QMutex,QTimer
 from visu.WinCut import GRAPHCUT
 from visu.winZoom import ZOOM
 import pathlib
+from visu.settings import confVisuPath
 import numpy as np
 import sys
 import time
@@ -211,7 +212,7 @@ class ZMQMotorClient:
         print(f"📋 getNbMotorRack response: '{response}'")
         try:
             return ast.literal_eval(response)
-        except:
+        except (ValueError, SyntaxError, TypeError):  # no / bad answer
             return []
     
     def getRackName(self, ip):
@@ -251,7 +252,7 @@ class ZMQMotorClient:
         response = self.sendMessage(f"{ip}, {numMotor}, position")
         try:
             return float(response)
-        except:
+        except (ValueError, TypeError):  # no / bad answer
             return 0.0
     
     def getStep(self, ip, numMotor):
@@ -259,7 +260,7 @@ class ZMQMotorClient:
         response = self.sendMessage(f"{ip}, {numMotor}, step")
         try:
             return float(response)
-        except:
+        except (ValueError, TypeError):  # no / bad answer
             return 1.0
     
     def getMotorName(self, ip, numMotor):
@@ -272,7 +273,7 @@ class ZMQMotorClient:
             if self.socket:
                 self.socket.close()
             self.context.term()
-        except:
+        except Exception:
             pass
         self.isconnected = False
 
@@ -372,7 +373,7 @@ class MEAS(QMainWindow):
         sepa = os.sep
         
         if conf is None:
-            self.conf = QtCore.QSettings(str(p.parent / 'confVisu.ini'), QtCore.QSettings.Format.IniFormat)
+            self.conf = QtCore.QSettings(confVisuPath(), QtCore.QSettings.Format.IniFormat)
         else:
             self.conf = conf
         self.confMot = confMot

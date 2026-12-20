@@ -18,6 +18,7 @@ from visu.andor import SifFile
 from PIL import Image
 from visu.winspec import SpeFile
 import pathlib
+from visu.settings import confVisuPath
 
 
 class WINMATH(QWidget):
@@ -32,7 +33,7 @@ class WINMATH(QWidget):
         self.data2 = []
         self.parent = parent
         if conf is None:
-            self.conf = QtCore.QSettings(str(p.parent / 'confVisu.ini'), QtCore.QSettings.Format.IniFormat)
+            self.conf = QtCore.QSettings(confVisuPath(), QtCore.QSettings.Format.IniFormat)
         else:
             self.conf = conf
         self.name = name
@@ -108,7 +109,7 @@ class WINMATH(QWidget):
             msg.setInformativeText("Select 2 images files  ")
             msg.setWindowTitle("Warning ...")
             msg.setWindowFlags(QtCore.Qt.WindowType.WindowStaysOnTopHint)
-            msg.exec_()
+            msg.exec()
              
         elif len(self.data1) != len(self.data2):
             msg = QMessageBox()
@@ -117,7 +118,7 @@ class WINMATH(QWidget):
             msg.setInformativeText("The files must have have the same shape  ")
             msg.setWindowTitle("Warning ...")
             msg.setWindowFlags(QtCore.Qt.WindowType.WindowStaysOnTopHint)
-            msg.exec_()
+            msg.exec()
             
         else:
             
@@ -134,12 +135,18 @@ class WINMATH(QWidget):
                        
     def openFile1(self):
         
-        (self.data1, file1) = self.OpenF()
+        res = self.OpenF()
+        if res is None:  # cancelled or wrong file
+            return
+        (self.data1, file1) = res
         self.labelFile1.setText(file1)
         
     def openFile2(self):
         
-        (self.data2, file2) = self.OpenF()
+        res = self.OpenF()
+        if res is None:  # cancelled or wrong file
+            return
+        (self.data2, file2) = res
         self.labelFile2.setText(file2)
         
     def OpenF(self, fileOpen=False):
@@ -149,10 +156,12 @@ class WINMATH(QWidget):
         if fileOpen is False:
             
             chemin = self.conf.value(self.name+"/path")
-            fname = QFileDialog.getOpenFileName(self, "Open File", chemin, "Images (*.txt *.spe *.TIFF *.sif *.tif);;Text File(*.txt);;Ropper File (*.SPE);;Andor File(*.sif);; TIFF file(*.TIFF)")
+            fname = QFileDialog.getOpenFileName(self, "Open File", chemin, "Images (*.txt *.spe *.TIFF *.tiff *.tif *.TIF *.sif);;Text File(*.txt);;Ropper File (*.SPE);;Andor File(*.sif);; TIFF file(*.TIFF *.tiff *.tif *.TIF)")
             
             fichier = fname[0]
             self.openedFiles = fichier
+            if not fichier:  # dialog cancelled
+                return None
     
         else:
             fichier = str(fileOpen)
@@ -165,7 +174,7 @@ class WINMATH(QWidget):
             dataSPE = SpeFile(fichier)
             data1 = dataSPE.data[0]  # .transpose() # first frame
             data = data1  # np.flipud(data1)
-        elif ext == '.TIFF' or ext == '.tif' or ext == '.Tiff' or ext == '.jpg' or ext == '.JPEG' or ext == '.png':  # tiff File
+        elif ext.lower() in ('.tif', '.tiff', '.jpg', '.jpeg', '.png'):  # tiff File
             dat = Image.open(fichier)
             data = np.array(dat)
             data = np.rot90(data, 3)
@@ -176,13 +185,14 @@ class WINMATH(QWidget):
 #            self.data=self.data[250:495,:]
         else:
             msg = QMessageBox()
-            msg.setIcon(QMessageBox.Critical)
+            msg.setIcon(QMessageBox.Icon.Critical)
             msg.setText("Wrong file format !")
             msg.setInformativeText("The format of the file must be : .SPE  .TIFF .sif  png jpeg or .txt ")
             msg.setWindowTitle("Warning ...")
-            msg.setWindowFlags(QtCore.Qt.WindowStaysOnTopHint)
-            msg.exec_()
-            
+            msg.setWindowFlags(QtCore.Qt.WindowType.WindowStaysOnTopHint)
+            msg.exec()
+            return None
+
         chemin = os.path.dirname(fichier)
         self.conf.setValue(self.name+"/path", chemin)
         self.conf.setValue(self.name+"/lastFichier", os.path.split(fichier)[1])
@@ -202,4 +212,4 @@ if __name__ == "__main__":
     appli.setStyleSheet(qdarkstyle.load_stylesheet(qt_api='pyqt6'))
     e = WINMATH()
     e.show()
-    appli.exec_()
+    appli.exec()

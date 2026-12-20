@@ -46,13 +46,13 @@ class ABOUT(QWidget):
         text1.setAlignment(Qt.AlignmentFlag.AlignCenter)
         
         text2 = QLabel("<a href=\"https://loa.ensta-paris.fr/fr/accueil/\">Laboratoire d'optique Appliquée</a>")
-        text2.setAlignment(Qt.AlignCenter)
+        text2.setAlignment(Qt.AlignmentFlag.AlignCenter)
         
         text2.setOpenExternalLinks(True)
         text2.setTextFormat(Qt.RichText)
         
         text3 = QLabel(__author__)
-        text3.setAlignment(Qt.AlignCenter)
+        text3.setAlignment(Qt.AlignmentFlag.AlignCenter)
         text31 = QLabel("<a href=\"https://github.com/julienGautier77/visu/wiki/How--to-use-Visu\">visit on GitHub</a>")
         text31.setOpenExternalLinks(True)
         text31.setTextFormat(Qt.RichText)
@@ -62,7 +62,7 @@ class ABOUT(QWidget):
         text4.setStyleSheet("QLabel:!pressed{border-image: url(%s);background-color: transparent ;border-color: green;}""QLabel:pressed{image: url(%s);background-color: gray ;border-color: gray}" % (img, img))           
         text4.setMaximumWidth(60)
         text4.setMaximumHeight(60)
-        text4.setAlignment(Qt.AlignCenter)
+        text4.setAlignment(Qt.AlignmentFlag.AlignCenter)
         
         hMainLayout.addWidget(text1)
         hMainLayout.addWidget(text2)
@@ -83,4 +83,4 @@ if __name__ == "__main__":
     appli.setStyleSheet(qdarkstyle.load_stylesheet(qt_api='pyqt6'))
     e = ABOUT()  
     e.show()
-    appli.exec_()     
+    appli.exec()     

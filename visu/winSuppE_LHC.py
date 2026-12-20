@@ -22,6 +22,7 @@ import os
 # from scipy.ndimage import gaussian_filter  # pour la reduction du bruit
 from scipy.interpolate import splrep, sproot  # pour calcul fwhm et fit
 import pathlib
+from visu.settings import confVisuPath
 
 from PIL import Image
 
@@ -37,7 +38,7 @@ class WINENCERCLED(QWidget):
 
         # set the config dictionary
         if conf is None:
-            self.conf = QtCore.QSettings(str(p.parent / 'confVisu.ini'), QtCore.QSettings.Format.IniFormat)
+            self.conf = QtCore.QSettings(confVisuPath(), QtCore.QSettings.Format.IniFormat)
         else:
             self.conf = conf
         
@@ -633,8 +634,8 @@ class WINENCERCLED(QWidget):
         try:
             s = splrep(x, y - half_max, k=order)  # Find the B-spline representation of 1-D curve.
             roots = sproot(s)  # Given the knots (>=8) and coefficients of a cubic B-spline return the roots of the spline.
-        except:
-            roots = 0
+        except Exception:  # spline fit failed : no FWHM (returns None)
+            roots = []
            
         if len(roots) > 2:
             pass
@@ -765,4 +766,4 @@ if __name__ == "__main__":
     appli.setStyleSheet(qdarkstyle.load_stylesheet(qt_api='pyqt6'))
     e = WINENCERCLED(name='VISU')
     e.show()
-    appli.exec_()
+    appli.exec()

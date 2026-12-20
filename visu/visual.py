@@ -64,6 +64,7 @@ from visu.spectrum_analysis.winSpectro import WINSPECTRO
 #     print ('')
 
 import pathlib
+from visu.settings import confVisuPath
 import visu
 
 try:
@@ -160,7 +161,7 @@ class SEE(QMainWindow):
         if "confpath" in kwds:   # confpath path.file pour le fichier ini.
             self.confpath = kwds["confpath"]
             if self.confpath is None:
-                self.conf = QtCore.QSettings(str(p.parent / 'confVisu.ini'), QtCore.QSettings.Format.IniFormat)
+                self.conf = QtCore.QSettings(confVisuPath(), QtCore.QSettings.Format.IniFormat)
             else:
                 self.conf = QtCore.QSettings(self.confpath, 
                                              QtCore.QSettings.Format.IniFormat)
@@ -168,7 +169,7 @@ class SEE(QMainWindow):
 
             # print ('conf path visu',self.confpath,self.conf)
         else:
-            self.conf = QtCore.QSettings(str(p.parent / 'confVisu.ini'),
+            self.conf = QtCore.QSettings(confVisuPath(),
                                          QtCore.QSettings.Format.IniFormat)
 
         if "conf" in kwds:  # conf : le QSetting
@@ -878,7 +879,7 @@ class SEE(QMainWindow):
         self.curve3 = self.pProfileBottom.plot(pen='y')    # profil horizontal (xxx vs coupeY)
 
         # slider to open multi file
-        self.sliderImage = QSlider(Qt.Horizontal)
+        self.sliderImage = QSlider(Qt.Orientation.Horizontal)
         self.sliderImage.setEnabled(False)
         self.vbox2.addWidget(self.sliderImage)
 
@@ -1005,7 +1006,7 @@ class SEE(QMainWindow):
             self.p1.removeItem(self.plotRect)
             self.p1.removeItem(self.plotCercle)
             self.p1.removeItem(self.plotPentagon)
-        except:
+        except Exception:
             pass
 
         if self.ite == 'line':
@@ -1150,7 +1151,7 @@ class SEE(QMainWindow):
             self.p1.removeItem(self.textLineLength)
             self.p1.removeItem(self.plotCercle)
             self.p1.removeItem(self.plotPentagon)
-        except:
+        except Exception:
             pass
 
         if self.ite == 'rect':
@@ -1242,7 +1243,7 @@ class SEE(QMainWindow):
             self.p1.removeItem(self.plotLine)
             self.p1.removeItem(self.textLineLength)
             self.p1.removeItem(self.plotPentagon)
-        except:
+        except Exception:
             pass
 
     def CercChanged(self):
@@ -1260,7 +1261,7 @@ class SEE(QMainWindow):
             self.p1.removeItem(self.plotLine)
             self.p1.removeItem(self.textLineLength)
             self.p1.removeItem(self.plotCercle)
-        except:
+        except Exception:
             pass
 
         if self.ite == 'pentagon':
@@ -1879,7 +1880,7 @@ class SEE(QMainWindow):
                         try:
                             dataCross = self.data[int(self.xcMouse),
                                                   int(self.ycMouse)]
-                        except:
+                        except Exception:
                             # evoid to have an error if cross if out of the image
                             dataCross = 0
                             self.xcMouse = 0
@@ -1951,7 +1952,7 @@ class SEE(QMainWindow):
                 self.p1.removeItem(self.vLineCrossMax)
                 self.p1.removeItem(self.hLineCrossMax)
                 self.p1.removeItem(self.labelCmax)
-            except:
+            except Exception:
                 pass
 
     def Cursors(self):
@@ -1981,7 +1982,7 @@ class SEE(QMainWindow):
                 self.p1.removeItem(self.labelCursor1)
                 self.p1.removeItem(self.labelCursor2)
                 self.p1.removeItem(self.labelCursors)
-            except:
+            except Exception:
                 pass
 
     def CursorsChanged(self):
@@ -2059,7 +2060,7 @@ class SEE(QMainWindow):
                 coupeX = self.data[int(self.xc), :]
                 coupeY = self.data[:, int(self.yc)]
 
-            except:
+            except Exception:
                 # evoid to have an error if cross if out of the image
                 dataCross = 0
                 coupeX = np.zeros(int(self.dimy))
@@ -2128,7 +2129,7 @@ class SEE(QMainWindow):
             try:
                 dataCross = self.data[int(self.xcMouse), int(self.ycMouse)]
 
-            except:
+            except Exception:
                 dataCross = 0  # evoid to have an error if mousse is out of the image
                 self.xc = 0
                 self.yc = 0
@@ -2423,10 +2424,12 @@ class SEE(QMainWindow):
         if fileOpen is False:
 
             chemin = self.conf.value(self.name+"/path")
-            fname = QFileDialog.getOpenFileNames(self, "Open File", chemin, "Images (*.txt *.spe *.TIFF *.sif *.tif);;Text File(*.txt);;Ropper File (*.SPE);;Andor File(*.sif);; TIFF file(*.TIFF)")
+            fname = QFileDialog.getOpenFileNames(self, "Open File", chemin, "Images (*.txt *.spe *.TIFF *.tiff *.tif *.TIF *.sif);;Text File(*.txt);;Ropper File (*.SPE);;Andor File(*.sif);; TIFF file(*.TIFF *.tiff *.tif *.TIF)")
             self.openedFiles = fname[0]
 
             self.nbOpenedImage = len(self.openedFiles)
+            if self.nbOpenedImage == 0:  # dialog cancelled
+                return getattr(self, 'data', None)
 
             if self.nbOpenedImage == 1:
                 fichier = self.openedFiles[0]
@@ -2449,7 +2452,7 @@ class SEE(QMainWindow):
             dataSPE = SpeFile(fichier)
             data1 = dataSPE.data[0]  # .transpose() # first frame
             data = data1  # np.flipud(data1)
-        elif ext == '.TIFF' or ext == '.tif' or ext == '.Tiff' or ext == '.jpg' or ext == '.JPEG' or ext == '.png':  # tiff File
+        elif ext.lower() in ('.tif', '.tiff', '.jpg', '.jpeg', '.png'):  # tiff File
             dat = Image.open(fichier)
             data = np.array(dat)
             data = np.rot90(data, 3)
@@ -2465,7 +2468,8 @@ class SEE(QMainWindow):
             msg.setInformativeText("The format of the file must be : .SPE  .TIFF .sif  png jpeg or .txt ")
             msg.setWindowTitle("Warning ...")
             msg.setWindowFlags(QtCore.Qt.WindowType.WindowStaysOnTopHint)
-            msg.exec_()
+            msg.exec()
+            return getattr(self, 'data', None)
 
         chemin = os.path.dirname(fichier)
         self.conf.setValue(self.name+"/path", chemin)
@@ -2488,7 +2492,7 @@ class SEE(QMainWindow):
     def StactF(self):
 
         chemin = self.conf.value(self.name+"/path")
-        fname = QFileDialog.getOpenFileNames(self, "Open Multi files", chemin, "Images (*.txt *.spe *.TIFF *.sif *.tif);;Text File(*.txt);;Ropper File (*.SPE);;Andor File(*.sif);; TIFF file(*.TIFF)")
+        fname = QFileDialog.getOpenFileNames(self, "Open Multi files", chemin, "Images (*.txt *.spe *.TIFF *.tiff *.tif *.TIF *.sif);;Text File(*.txt);;Ropper File (*.SPE);;Andor File(*.sif);; TIFF file(*.TIFF *.tiff *.tif *.TIF)")
         self.openedFiles = fname[0]
         self.nbOpenedImage = len(self.openedFiles)
         
@@ -2503,7 +2507,7 @@ class SEE(QMainWindow):
                 dataSPE = SpeFile(fichier)
                 data1 = dataSPE.data[0]  # .transpose() # first frame
                 data = data1  # np.flipud(data1)
-            elif ext == '.TIFF' or ext == '.tif' or ext == '.Tiff' or ext == '.jpg' or ext == '.JPEG' or ext == '.png':  # tiff File
+            elif ext.lower() in ('.tif', '.tiff', '.jpg', '.jpeg', '.png'):  # tiff File
                 dat = Image.open(fichier)
                 data = np.array(dat)
                 data = np.rot90(data, 3)
@@ -2519,10 +2523,13 @@ class SEE(QMainWindow):
                 msg.setInformativeText("The format of the file must be : .SPE  .TIFF .sif  png jpeg or .txt ")
                 msg.setWindowTitle("Warning ...")
                 msg.setWindowFlags(QtCore.Qt.WindowType.WindowStaysOnTopHint)
-                msg.exec_()
+                msg.exec()
+                continue
         
             datS.append(data)
-        
+
+        if not datS:  # dialog cancelled or no readable file
+            return
         datS = np.array(datS) 
         chemin = os.path.dirname(fichier)
         self.conf.setValue(self.name+"/path", chemin)
@@ -2538,8 +2545,10 @@ class SEE(QMainWindow):
     def OpenFNewWin(self):
 
         chemin = self.conf.value(self.name+"/path")
-        fname = QFileDialog.getOpenFileNames(self, "Open File", chemin, "Images (*.txt *.spe *.TIFF *.sif *.tif);;Text File(*.txt);;Ropper File (*.SPE);;Andor File(*.sif);; TIFF file(*.TIFF)")
+        fname = QFileDialog.getOpenFileNames(self, "Open File", chemin, "Images (*.txt *.spe *.TIFF *.tiff *.tif *.TIF *.sif);;Text File(*.txt);;Ropper File (*.SPE);;Andor File(*.sif);; TIFF file(*.TIFF *.tiff *.tif *.TIF)")
         self.openedFiles = fname[0]
+        if not self.openedFiles:  # dialog cancelled
+            return
         fichier = self.openedFiles[0]
         ext = os.path.splitext(fichier)[1]
 
@@ -2549,7 +2558,7 @@ class SEE(QMainWindow):
             dataSPE = SpeFile(fichier)
             data1 = dataSPE.data[0]  # .transpose() # first frame
             data = data1  # np.flipud(data1)
-        elif ext == '.TIFF' or ext == '.tif' or ext == '.Tiff' or ext == '.jpg' or ext == '.JPEG' or ext == '.png':  # tiff File
+        elif ext.lower() in ('.tif', '.tiff', '.jpg', '.jpeg', '.png'):  # tiff File
             dat = Image.open(fichier)
             data = np.array(dat)
             data = np.rot90(data, 3)
@@ -2565,7 +2574,8 @@ class SEE(QMainWindow):
             msg.setInformativeText("The format of the file must be : .SPE  .TIFF .sif  png jpeg or .txt ")
             msg.setWindowTitle("Warning ...")
             msg.setWindowFlags(QtCore.Qt.WindowType.WindowStaysOnTopHint)
-            msg.exec_()
+            msg.exec()
+            return
 
         chemin = os.path.dirname(fichier)
         self.conf.setValue(self.name+"/path", chemin)
@@ -2742,7 +2752,7 @@ class SEE(QMainWindow):
         else:
             try:
                 self.p1.removeItem(self.roiFluence)
-            except:
+            except Exception:
                 pass
         self.Display(self.data)
 
@@ -3172,11 +3182,11 @@ def runVisu(file=None, path=None):
     appli.setStyleSheet(qdarkstyle.load_stylesheet(qt_api='pyqt6'))
     e = visu.visual.SEE(file=file, path=path)
     e.show()
-    appli.exec_()
+    appli.exec()
 
 if __name__ == "__main__":
     appli = QApplication(sys.argv)
     appli.setStyleSheet(qdarkstyle.load_stylesheet(qt_api='pyqt6'))
     e = SEE(motRSAI=False, spectro= True)
     e.show()
-    appli.exec_()
+    appli.exec()

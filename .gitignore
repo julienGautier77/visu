@@ -325,3 +325,6 @@ pyrightconfig.json
 Data/
 
 # End of https://www.toptal.com/developers/gitignore/api/visualstudiocode,python,jupyternotebooks,pycharm
+
+# visu default settings : written at run time, created from confVisu-SOURCE.ini
+visu/confVisu.ini

@@ -17,6 +17,7 @@ import os
 import numpy as np
 import socket as _socket
 import pathlib
+from visu.settings import confVisuPath
 import time
 import zmq
 import uuid
@@ -36,7 +37,7 @@ class OPTION(QWidget):
         self.parent = parent
         self.setStyleSheet(qdarkstyle.load_stylesheet(qt_api='pyqt6'))
         if conf is None:
-            self.conf = QtCore.QSettings(str(p.parent / 'confVisu.ini'), QtCore.QSettings.Format.IniFormat)
+            self.conf = QtCore.QSettings(confVisuPath(), QtCore.QSettings.Format.IniFormat)
         else:
             self.conf = conf
 
@@ -167,7 +168,7 @@ class OPTION(QWidget):
         start = self.fileBg or self.pathBg or ''
         fname = QFileDialog.getOpenFileName(
             self, "Select a background file", str(start),
-            "Images (*.txt *.spe *.TIFF *.sif);;Text File(*.txt);;Ropper File (*.SPE);;Andor File(*.sif);; TIFF file(*.TIFF)")
+            "Images (*.txt *.spe *.TIFF *.tiff *.tif *.TIF *.sif);;Text File(*.txt);;Ropper File (*.SPE);;Andor File(*.sif);; TIFF file(*.TIFF *.tiff *.tif *.TIF)")
         
         fichier = fname[0]
         if not fichier:  # dialog cancelled : keep the saved path
@@ -197,7 +198,7 @@ class OPTION(QWidget):
             dataSPE = SpeFile(fichier)
             data1 = dataSPE.data[0]  # .transpose() # first frame
             self.dataBg = data1  # np.flipud(data1)
-        elif ext == '.TIFF':  # tiff File
+        elif ext.lower() in ('.tif', '.tiff'):  # tiff File
             from PIL import Image
             dat = Image.open(fichier)
             dat = np.rot90(dat, 3)
@@ -217,7 +218,7 @@ class OPTION(QWidget):
             msg = QMessageBox()
             msg.setIcon(QMessageBox.Icon.Critical)
             msg.setText("Wrong file format !")
-            msg.setInformativeText("The format of the file must be : .SPE  .TIFF .sif or .txt ")
+            msg.setInformativeText("The format of the file must be : .SPE  .TIFF/.tif .sif or .txt ")
             msg.setWindowTitle("Warning ...")
             msg.setWindowFlags(QtCore.Qt.WindowType.WindowStaysOnTopHint)
             msg.exec()
@@ -538,7 +539,7 @@ class THREADCLIENT(QtCore.QThread):
             self.pub_socket.send_string("UNREGISTER", zmq.SNDMORE)
             self.pub_socket.send_json(unregister_event)
             self.parent.checkBoxServer.setChecked(False)
-        except:
+        except Exception:
             pass
         
         # Fermer les sockets
@@ -571,4 +572,4 @@ if __name__ == "__main__":
     appli.setStyleSheet(qdarkstyle.load_stylesheet(qt_api='pyqt6'))
     e = OPTION()
     e.show()
-    appli.exec_() 
+    appli.exec() 

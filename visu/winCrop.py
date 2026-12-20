@@ -20,6 +20,7 @@ import numpy as np
 import qdarkstyle  # pip install qdakstyle https://github.com/ColinDuquesnoy/QDarkStyleSheet  sur conda
 import os
 import pathlib
+from visu.settings import confVisuPath
 
 
 class WINCROP(QMainWindow):
@@ -31,7 +32,7 @@ class WINCROP(QMainWindow):
         self.parent = parent
         p = pathlib.Path(__file__)
         if conf is None:
-            self.conf = QtCore.QSettings(str(p.parent / 'confVisu.ini'), QtCore.QSettings.Format.IniFormat)
+            self.conf = QtCore.QSettings(confVisuPath(), QtCore.QSettings.Format.IniFormat)
         else:
             self.conf = conf
         sepa = os.sep
@@ -206,7 +207,7 @@ class WINCROP(QMainWindow):
         
         if ext == '.txt':  # text file
             data = np.loadtxt(str(fichier))
-        elif ext == '.TIFF' or ext == '.tif' or ext == '.Tiff' or ext == '.jpg' or ext == '.JPEG' or ext == '.png':  # tiff File
+        elif ext.lower() in ('.tif', '.tiff', '.jpg', '.jpeg', '.png'):  # tiff File
             dat = Image.open(fichier)
             data = np.array(dat)
             data = np.rot90(data, 3)
@@ -236,7 +237,7 @@ class WINCROP(QMainWindow):
                 self.yc = self.yMouse
                 try:
                     dataCross = self.data[int(self.xc), int(self.yc)]
-                except:
+                except Exception:
                     dataCross = 0  # evoid to have an error if cross if out of the image
                     self.xc = 0
                     self.yc = 0
@@ -257,4 +258,4 @@ if __name__ == "__main__":
     appli.setStyleSheet(qdarkstyle.load_stylesheet(qt_api='pyqt6'))
     e = WINCROP(name='VISU')
     e.show()
-    appli.exec_()
+    appli.exec()

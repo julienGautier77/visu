@@ -37,6 +37,7 @@ from visu.WinPreference import PREFERENCES
 from visu.andor import SifFile
 from visu.winPointing import WINPOINTING
 import pathlib
+from visu.settings import confVisuPath
 import visu
 
 __version__ = visu.__version__
@@ -89,14 +90,14 @@ class SEELIGHT(QMainWindow):
         if "confpath" in kwds:   # confpath path.file pour le fichier ini.
             self.confpath = kwds["confpath"]
             if self.confpath is None:
-                self.conf = QtCore.QSettings(str(p.parent / 'confVisu.ini'), QtCore.QSettings.Format.IniFormat)
+                self.conf = QtCore.QSettings(confVisuPath(), QtCore.QSettings.Format.IniFormat)
             else:
                 self.conf = QtCore.QSettings(self.confpath, QtCore.QSettings.Format.IniFormat)
             print('configuration path of visu : ', self.confpath)
             
             # print ('conf path visu',self.confpath,self.conf)
         else:
-            self.conf = QtCore.QSettings(str(p.parent / 'confVisu.ini'), QtCore.QSettings.Format.IniFormat)
+            self.conf = QtCore.QSettings(confVisuPath(), QtCore.QSettings.Format.IniFormat)
         
         if "conf" in kwds:  # conf : le QSetting
             self.conf = kwds["conf"]
@@ -656,7 +657,7 @@ class SEELIGHT(QMainWindow):
 
                         try:
                             dataCross = self.data[int(self.xc), int(self.yc)]
-                        except:
+                        except Exception:
                             dataCross = 0  # evoid to have an error if cross if out of the image
                             self.xc = 0
                             self.yc = 0
@@ -842,10 +843,12 @@ class SEELIGHT(QMainWindow):
         fileOpen = fileOpen
         if fileOpen is False:
             chemin = self.conf.value(self.name+"/path")
-            fname = QFileDialog.getOpenFileNames(self, "Open File", chemin, "Images (*.txt *.spe *.TIFF *.sif *.tif);;Text File(*.txt);;Ropper File (*.SPE);;Andor File(*.sif);; TIFF file(*.TIFF)")
+            fname = QFileDialog.getOpenFileNames(self, "Open File", chemin, "Images (*.txt *.spe *.TIFF *.tiff *.tif *.TIF *.sif);;Text File(*.txt);;Ropper File (*.SPE);;Andor File(*.sif);; TIFF file(*.TIFF *.tiff *.tif *.TIF)")
             fichier = fname[0]
             self.openedFiles = fichier
             self.nbOpenedImage = len(fichier)
+            if self.nbOpenedImage == 0:  # dialog cancelled
+                return getattr(self, 'data', None)
 
             if self.nbOpenedImage == 1:
                 fichier = fichier[0]
@@ -868,7 +871,7 @@ class SEELIGHT(QMainWindow):
             dataSPE = SpeFile(fichier)
             data1 = dataSPE.data[0]  # .transpose() # first frame
             data = data1  # np.flipud(data1)
-        elif ext == '.TIFF' or ext == '.tif' or ext == '.Tiff' or ext == '.jpg' or ext == '.JPEG' or ext == '.png':  # tiff File
+        elif ext.lower() in ('.tif', '.tiff', '.jpg', '.jpeg', '.png'):  # tiff File
             dat = Image.open(fichier)
             data = np.array(dat)
             data = np.rot90(data, 3)
@@ -884,8 +887,9 @@ class SEELIGHT(QMainWindow):
             msg.setInformativeText("The format of the file must be : .SPE  .TIFF .sif  png jpeg or .txt ")
             msg.setWindowTitle("Warning ...")
             msg.setWindowFlags(QtCore.Qt.WindowType.WindowStaysOnTopHint)
-            msg.exec_()
-            
+            msg.exec()
+            return getattr(self, 'data', None)
+
         chemin = os.path.dirname(fichier)
         self.conf.setValue(self.name+"/path", chemin)
         self.conf.setValue(self.name+"/lastFichier", os.path.split(fichier)[1])
@@ -1063,7 +1067,7 @@ def runVisu():
     appli.setStyleSheet(qdarkstyle.load_stylesheet(qt_api='pyqt6'))
     e = visu.visual2.SEE2()
     e.show()
-    appli.exec_()
+    appli.exec()
 
 
 if __name__ == "__main__":
@@ -1072,4 +1076,4 @@ if __name__ == "__main__":
     appli.setStyleSheet(qdarkstyle.load_stylesheet(qt_api='pyqt6'))
     e = SEELIGHT(aff='left', roiCross=True, crossON=True, toolBar=False)
     e.show()
-    appli.exec_()
+    appli.exec()

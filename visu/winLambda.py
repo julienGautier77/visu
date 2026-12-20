@@ -17,6 +17,7 @@ from PyQt6.QtGui import QIcon
 import sys
 import os
 import pathlib
+from visu.settings import confVisuPath
 
 
 class CalibAxisItem(pg.AxisItem):
@@ -70,7 +71,7 @@ class WINLAMBDA(QWidget):
 
         p = pathlib.Path(__file__)
         if conf is None:
-            self.conf = QtCore.QSettings(str(p.parent / 'confVisu.ini'), QtCore.QSettings.Format.IniFormat)
+            self.conf = QtCore.QSettings(confVisuPath(), QtCore.QSettings.Format.IniFormat)
         else:
             self.conf = conf
         self.name = name

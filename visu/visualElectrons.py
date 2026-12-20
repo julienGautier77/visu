@@ -58,6 +58,7 @@ from visu.winSpectro import WINSPECTRO
 #     print ('')
 
 import pathlib
+from visu.settings import confVisuPath
 import visu
 
 __version__ = visu.__version__
@@ -117,7 +118,7 @@ class SEEELECTRONS(QMainWindow):
         if "confpath" in kwds:   # confpath path.file pour le fichier ini.
             self.confpath = kwds["confpath"]
             if self.confpath is None:
-                self.conf = QtCore.QSettings(str(p.parent / 'confVisu.ini'), QtCore.QSettings.Format.IniFormat)
+                self.conf = QtCore.QSettings(confVisuPath(), QtCore.QSettings.Format.IniFormat)
             else:
                 self.conf = QtCore.QSettings(self.confpath, 
                                              QtCore.QSettings.Format.IniFormat)
@@ -125,7 +126,7 @@ class SEEELECTRONS(QMainWindow):
 
             # print ('conf path visu',self.confpath,self.conf)
         else:
-            self.conf = QtCore.QSettings(str(p.parent / 'confVisu.ini'),
+            self.conf = QtCore.QSettings(confVisuPath(),
                                          QtCore.QSettings.Format.IniFormat)
 
         if "conf" in kwds:  # conf : le QSetting
@@ -714,7 +715,7 @@ class SEEELECTRONS(QMainWindow):
         self.curve3 = pg.PlotCurveItem()
 
         # slider to open multi file
-        self.sliderImage = QSlider(Qt.Horizontal)
+        self.sliderImage = QSlider(Qt.Orientation.Horizontal)
         self.sliderImage.setEnabled(False)
         self.vbox2.addWidget(self.sliderImage)
 
@@ -1113,7 +1114,7 @@ class SEEELECTRONS(QMainWindow):
                 msg.setInformativeText("Background file error  ")
                 msg.setWindowTitle("Warning ...")
                 msg.setWindowFlags(QtCore.Qt.WindowType.WindowStaysOnTopHint)
-                msg.exec_()
+                msg.exec()
 
         if (self.checkBoxBg.isChecked() is True and
                 self.winOpt.dataBgExist is False):
@@ -1124,7 +1125,7 @@ class SEEELECTRONS(QMainWindow):
             msg.setInformativeText("Background file not selected in options menu ")
             msg.setWindowTitle("Warning ...")
             msg.setWindowFlags(QtCore.Qt.WindowType.WindowStaysOnTopHint)
-            msg.exec_()
+            msg.exec()
 
         # filtre
         if self.filter == 'gauss':
@@ -1683,7 +1684,7 @@ class SEEELECTRONS(QMainWindow):
         if fileOpen is False:
 
             chemin = self.conf.value(self.name+"/path")
-            fname = QFileDialog.getOpenFileNames(self, "Open File", chemin, "Images (*.txt *.spe *.TIFF *.sif *.tif);;Text File(*.txt);;Ropper File (*.SPE);;Andor File(*.sif);; TIFF file(*.TIFF)")
+            fname = QFileDialog.getOpenFileNames(self, "Open File", chemin, "Images (*.txt *.spe *.TIFF *.tiff *.tif *.TIF *.sif);;Text File(*.txt);;Ropper File (*.SPE);;Andor File(*.sif);; TIFF file(*.TIFF *.tiff *.tif *.TIF)")
             self.openedFiles = fname[0]
 
             self.nbOpenedImage = len(self.openedFiles)
@@ -1709,7 +1710,7 @@ class SEEELECTRONS(QMainWindow):
             dataSPE = SpeFile(fichier)
             data1 = dataSPE.data[0]  # .transpose() # first frame
             data = data1  # np.flipud(data1)
-        elif ext == '.TIFF' or ext == '.tif' or ext == '.Tiff' or ext == '.jpg' or ext == '.JPEG' or ext == '.png':  # tiff File
+        elif ext.lower() in ('.tif', '.tiff', '.jpg', '.jpeg', '.png'):  # tiff File
             dat = Image.open(fichier)
             data = np.array(dat)
             data = np.rot90(data, 3)
@@ -1720,12 +1721,12 @@ class SEEELECTRONS(QMainWindow):
 #            self.data = self.data[250:495,:]
         else:
             msg = QMessageBox()
-            msg.setIcon(QMessageBox.Critical)
+            msg.setIcon(QMessageBox.Icon.Critical)
             msg.setText("Wrong file format !")
             msg.setInformativeText("The format of the file must be : .SPE  .TIFF .sif  png jpeg or .txt ")
             msg.setWindowTitle("Warning ...")
             msg.setWindowFlags(QtCore.Qt.WindowType.WindowStaysOnTopHint)
-            msg.exec_()
+            msg.exec()
 
         chemin = os.path.dirname(fichier)
         self.conf.setValue(self.name+"/path", chemin)
@@ -1743,7 +1744,7 @@ class SEEELECTRONS(QMainWindow):
     def OpenFNewWin(self):
 
         chemin = self.conf.value(self.name+"/path")
-        fname = QFileDialog.getOpenFileNames(self, "Open File", chemin, "Images (*.txt *.spe *.TIFF *.sif *.tif);;Text File(*.txt);;Ropper File (*.SPE);;Andor File(*.sif);; TIFF file(*.TIFF)")
+        fname = QFileDialog.getOpenFileNames(self, "Open File", chemin, "Images (*.txt *.spe *.TIFF *.tiff *.tif *.TIF *.sif);;Text File(*.txt);;Ropper File (*.SPE);;Andor File(*.sif);; TIFF file(*.TIFF *.tiff *.tif *.TIF)")
         self.openedFiles = fname[0]
         fichier = self.openedFiles[0]
         ext = os.path.splitext(fichier)[1]
@@ -1754,7 +1755,7 @@ class SEEELECTRONS(QMainWindow):
             dataSPE = SpeFile(fichier)
             data1 = dataSPE.data[0]  # .transpose() # first frame
             data = data1  # np.flipud(data1)
-        elif ext == '.TIFF' or ext == '.tif' or ext == '.Tiff' or ext == '.jpg' or ext == '.JPEG' or ext == '.png':  # tiff File
+        elif ext.lower() in ('.tif', '.tiff', '.jpg', '.jpeg', '.png'):  # tiff File
             dat = Image.open(fichier)
             data = np.array(dat)
             data = np.rot90(data, 3)
@@ -1765,12 +1766,12 @@ class SEEELECTRONS(QMainWindow):
 #            self.data = self.data[250:495,:]
         else:
             msg = QMessageBox()
-            msg.setIcon(QMessageBox.Critical)
+            msg.setIcon(QMessageBox.Icon.Critical)
             msg.setText("Wrong file format !")
             msg.setInformativeText("The format of the file must be : .SPE  .TIFF .sif  png jpeg or .txt ")
             msg.setWindowTitle("Warning ...")
             msg.setWindowFlags(QtCore.Qt.WindowType.WindowStaysOnTopHint)
-            msg.exec_()
+            msg.exec()
 
         chemin = os.path.dirname(fichier)
         self.conf.setValue(self.name+"/path", chemin)
@@ -2077,11 +2078,11 @@ def runVisu(file=None, path=None):
     appli.setStyleSheet(qdarkstyle.load_stylesheet(qt_api='pyqt6'))
     e = visu.visual.SEE(file=file, path=path)
     e.show()
-    appli.exec_()
+    appli.exec()
 
 if __name__ == "__main__":
     appli = QApplication(sys.argv)
     appli.setStyleSheet(qdarkstyle.load_stylesheet(qt_api='pyqt6'))
     e = SEEELECTRONS(spectro=True, motRSAI=True)  # ,color="red")#,conf=conf,name=name)
     e.show()
-    appli.exec_()
+    appli.exec()
