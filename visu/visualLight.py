@@ -146,6 +146,16 @@ class SEELIGHT(QMainWindow):
 
         self.winOpt = OPTION(conf=self.conf, name=self.name)
         self.winPref = PREFERENCES(conf=self.conf, name=self.name)
+        # circle on the cross : the roiCross argument wins if given, then the
+        # choice saved from the preferences window, else on (old default)
+        if 'roiCross' not in kwds:
+            if self.conf.contains(self.name+"/roiCross"):
+                self.roiCross = self.winPref.checkBoxRoiCross.isChecked()
+            else:
+                self.roiCross = True
+        self.winPref.checkBoxRoiCross.blockSignals(True)
+        self.winPref.checkBoxRoiCross.setChecked(bool(self.roiCross))
+        self.winPref.checkBoxRoiCross.blockSignals(False)
 
         self.winPointing = WINPOINTING(parent=self)
 
@@ -458,6 +468,7 @@ class SEELIGHT(QMainWindow):
         # action of button
         self.ro1.sigRegionChangeFinished.connect(self.roiChanged)
         self.winPref.closeEventVar.connect(self.ScaleImg)
+        self.winPref.checkBoxRoiCross.toggled.connect(self.setRoiCross)
         if self.parent is not None:
             self.parent.signalData.connect(self.newDataReceived)
 
@@ -536,25 +547,19 @@ class SEELIGHT(QMainWindow):
         self.data = data
 
         if self.checkBoxBg.isChecked() is True and self.winOpt.dataBgExist is True:
-            try:
-                self.data = self.data.astype(np.int32) - self.winOpt.dataBg.astype(np.int32)
-            except:
-                msg = QMessageBox()
-                msg.setIcon(QMessageBox.Critical)
-                msg.setText("Background not soustracred !")
-                msg.setInformativeText("Background file error  ")
-                msg.setWindowTitle("Warning ...")
-                msg.setWindowFlags(QtCore.Qt.WindowType.WindowStaysOnTopHint)
-                msg.exec_()
+            bg = self.winOpt.dataBg
+            if np.shape(bg) != np.shape(self.data):
+                self._backgroundError(
+                    f"Background size {np.shape(bg)} differs from image size "
+                    f"{np.shape(self.data)}")
+            else:
+                try:
+                    self.data = self.data.astype(np.int32) - bg.astype(np.int32)
+                except Exception as e:
+                    self._backgroundError(f"Background file error : {e}")
 
-        if self.checkBoxBg.isChecked() is True and self.winOpt.dataBgExist is False:
-            msg = QMessageBox()
-            msg.setIcon(QMessageBox.Critical)
-            msg.setText("Background not soustracted !")
-            msg.setInformativeText("Background file not selected in options menu ")
-            msg.setWindowTitle("Warning ...")
-            msg.setWindowFlags(QtCore.Qt.WindowType.WindowStaysOnTopHint)
-            msg.exec_()
+        elif self.checkBoxBg.isChecked() is True and self.winOpt.dataBgExist is False:
+            self._backgroundError("Background file not selected in options menu")
 
         # self.p1.setAspectLocked(True,ratio=1)
 
@@ -770,6 +775,35 @@ class SEELIGHT(QMainWindow):
             self.hist.gradient.loadPreset('grey')
             self.checkBoxColor.setText('Grey')
             self.checkBoxColor.setIcon(QtGui.QIcon(self.icon+"circleGray.png"))
+
+    def _backgroundError(self, text):
+        '''Turn background subtraction off and warn once, without blocking.
+        Called from Display(), i.e. possibly on every frame while the camera
+        runs : a modal dialog there would block the GUI (no Stop possible)
+        and pile up a new dialog on each image.'''
+        self.checkBoxBg.setChecked(False)
+        msg = getattr(self, '_bgErrorMsg', None)
+        if msg is not None and msg.isVisible():
+            msg.setInformativeText(text)
+            return
+        msg = QMessageBox(self)
+        msg.setIcon(QMessageBox.Icon.Critical)
+        msg.setText("Background not subtracted !")
+        msg.setInformativeText(text)
+        msg.setWindowTitle("Warning ...")
+        msg.setWindowModality(QtCore.Qt.WindowModality.NonModal)
+        self._bgErrorMsg = msg
+        msg.show()
+
+    def setRoiCross(self, checked):
+        '''show / hide the circle on the cross (Preferences window)'''
+        self.roiCross = bool(checked)
+        if self.roiCross:
+            self.ro1.setPos([self.xc-(self.rx/2), self.yc-(self.ry/2)])
+            if self.checkBoxPlot.isChecked() and self.ro1 not in self.p1.items:
+                self.p1.addItem(self.ro1)
+        elif self.ro1 in self.p1.items:
+            self.p1.removeItem(self.ro1)
 
     def roiChanged(self):
         self.rx = self.ro1.size()[0]
