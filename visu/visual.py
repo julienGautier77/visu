@@ -74,7 +74,6 @@ try:
     print("Running with Server LHC.")
 except Exception:
     IS_LHC = False
-    print("Server LHC is not available.")
 
 __version__ = visu.__version__
 __author__ = visu.__author__
@@ -202,6 +201,14 @@ class SEE(QMainWindow):
 
         self.winOpt = OPTION(conf=self.conf, name=self.name, parent=self)
         self.winPref = PREFERENCES(conf=self.conf, name=self.name)
+        # circle on the cross : the roiCross argument wins if given,
+        # otherwise the choice saved from the preferences window
+        if 'roiCross' in kwds:
+            self.winPref.checkBoxRoiCross.blockSignals(True)
+            self.winPref.checkBoxRoiCross.setChecked(bool(self.roiCross))
+            self.winPref.checkBoxRoiCross.blockSignals(False)
+        else:
+            self.roiCross = self.winPref.checkBoxRoiCross.isChecked()
         self.winLambda = WINLAMBDA(conf=self.conf, name=self.name)
         self.winHistory = HISTORY(self, conf=self.conf, name=self.name)
 
@@ -937,6 +944,7 @@ class SEE(QMainWindow):
         #     self.box3d.clicked.connect(self.Graph3D)
 
         self.winPref.closeEventVar.connect(self.ScaleImg)
+        self.winPref.checkBoxRoiCross.toggled.connect(self.setRoiCross)
         self.winLambda.signalChange.connect(self.lambdaChanged)
 
         self.sliderImage.valueChanged.connect(self.SliderImgFct)
@@ -1344,7 +1352,7 @@ class SEE(QMainWindow):
             img_PIL.save(str(nomFichier) + f'.{ext}', format=ext)
         else:
             ext = "txt"
-            np.savetxt(str(nomFichier)+'.{ext}', self.data)
+            np.savetxt(str(nomFichier)+f'.{ext}', self.data)
 
         self.winOpt.loadBg(nomFichier + f'.{ext}')
 
@@ -1646,34 +1654,23 @@ class SEE(QMainWindow):
         if (self.checkBoxBg.isChecked() is True and
                 self.winOpt.dataBgExist is True):
             self.labelFrameName.setText('bg sub  on frame :')
-            try:
-                diff = self.data.astype(np.int32) - self.winOpt.dataBg.astype(np.int32)
-                self.data = np.clip(diff, 0, None).astype(self.data.dtype)
-            except Exception:
-                self.winOpt.dataBgExist = False
-                self.checkBoxBg.setChecked(False)
-                self.BackgroundF()
-                self.winOpt.fileBgBox.setText("bgfile not selected")
-                msg = QMessageBox()
-                msg.setIcon(QMessageBox.Icon.Critical)
-                msg.setText("Background not soustracred !")
-                msg.setInformativeText("Background file error  ")
-                msg.setWindowTitle("Warning ...")
-                msg.setWindowFlags(QtCore.Qt.WindowType.WindowStaysOnTopHint)
-                msg.exec_()
+            bg = self.winOpt.dataBg
+            if np.shape(bg) != np.shape(self.data):
+                self._backgroundError(
+                    f"Background size {np.shape(bg)} differs from image size "
+                    f"{np.shape(self.data)}")
+            else:
+                try:
+                    diff = self.data.astype(np.int32) - bg.astype(np.int32)
+                    self.data = np.clip(diff, 0, None).astype(self.data.dtype)
+                except Exception as e:
+                    self._backgroundError(f"Background file error : {e}")
 
         elif (self.checkBoxBg.isChecked() is True and
                 self.winOpt.dataBgExist is False):
-            
-            msg = QMessageBox()
-            msg.setIcon(QMessageBox.Icon.Critical)
-            msg.setText("Background not soustracted !")
-            msg.setInformativeText("Background file not selected in options menu or bad dim ")
-            msg.setWindowTitle("Warning ...")
-            msg.setWindowFlags(QtCore.Qt.WindowType.WindowStaysOnTopHint)
-            msg.exec()
-        
-        else : 
+            self._backgroundError("Background file not selected in options menu")
+
+        if not self.checkBoxBg.isChecked():
             self.labelFrameName.setText('bgsub  off frame :')        
 
         # filtre
@@ -2273,7 +2270,31 @@ class SEE(QMainWindow):
             self.checkBoxColor.setIcon(QtGui.QIcon(self.icon + "circleGray.png"))
             self.checkBoxColor.setText('Grey')
             
+    def _backgroundError(self, text):
+        '''Turn background subtraction off and warn once, without blocking.
+        Called from Display(), i.e. possibly on every frame while the camera
+        runs : a modal dialog there would block the GUI (no Stop possible)
+        and pile up a new dialog on each image.'''
+        self.checkBoxBg.setChecked(False)
+        self.BackgroundF()
+        msg = getattr(self, '_bgErrorMsg', None)
+        if msg is not None and msg.isVisible():
+            msg.setInformativeText(text)
+            return
+        msg = QMessageBox(self)
+        msg.setIcon(QMessageBox.Icon.Critical)
+        msg.setText("Background not subtracted !")
+        msg.setInformativeText(text)
+        msg.setWindowTitle("Warning ...")
+        msg.setWindowModality(QtCore.Qt.WindowModality.NonModal)
+        self._bgErrorMsg = msg
+        msg.show()
+
     def BackgroundF(self):
+        if self.checkBoxBg.isChecked() and not self.winOpt.dataBgExist:
+            # ticked without a background loaded : warn now, not on each frame
+            self._backgroundError("Background file not selected in options menu")
+            return
         if self.checkBoxBg.isChecked():
             self.checkBoxBg.setIcon(QtGui.QIcon(self.icon + "userM.png"))
             self.checkBoxBg.setText('Background soustraction On')
@@ -2303,6 +2324,16 @@ class SEE(QMainWindow):
 
     def Streaming(self):
         pass
+
+    def setRoiCross(self, checked):
+        '''show / hide the circle on the cross (Preferences window)'''
+        self.roiCross = bool(checked)
+        if self.roiCross:
+            self.ro1.setPos([self.xc-(self.rx/2), self.yc-(self.ry/2)])
+            if self.checkBoxPlot.isChecked() and self.ro1 not in self.p1.items:
+                self.p1.addItem(self.ro1)
+        elif self.ro1 in self.p1.items:
+            self.p1.removeItem(self.ro1)
 
     def roiChanged(self):
 

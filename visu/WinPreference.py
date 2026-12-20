@@ -137,7 +137,13 @@ class PREFERENCES(QWidget):
         self.labelCrossOpt = QCheckBox('Cross Section ', self)
         self.labelCrossOpt.setChecked(False)
         hbox9.addWidget(self.labelCrossOpt)
-        
+
+        # circle (ellipse) drawn on the cross, size saved as rx, ry
+        self.checkBoxRoiCross = QCheckBox('Circle on cross ', self)
+        self.checkBoxRoiCross.setChecked(
+            self.conf.value(self.name+"/roiCross", False, type=bool))
+        hbox9.addWidget(self.checkBoxRoiCross)
+
 
         vbox1.addLayout(hbox9)
         
@@ -163,7 +169,11 @@ class PREFERENCES(QWidget):
         self.rotate.valueChanged.connect(self.rotateChange)
         self.serverIP.textChanged.connect(self.serverChange)
         self.serverPortBut.textChanged.connect(self.serverPortChange)
-        
+        self.checkBoxRoiCross.toggled.connect(self.roiCrossChange)
+
+    def roiCrossChange(self, checked):
+        self.conf.setValue(self.name+"/roiCross", bool(checked))
+
     def serverChange(self):
         self.server = self.serverIP.text()
         self.conf.setValue(self.name+"/server", self.server)

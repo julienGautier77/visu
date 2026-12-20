@@ -51,6 +51,7 @@ class OPTION(QWidget):
         self.setup()
         self.pathAutoSave = self.conf.value(self.name+"/path")
         self.pathBg = self.conf.value(self.name+"/pathBg")
+        self.fileBg = self.conf.value(self.name+"/fileBg")
         self.actionButton()
         self.dataBgExist = False
         self.rotateValue = 0
@@ -162,18 +163,26 @@ class OPTION(QWidget):
         self.tirNumberBox.setValue(self.tirNumber)
  
     def selectBg(self):
+        # open the dialog on the last background file (or its folder)
+        start = self.fileBg or self.pathBg or ''
         fname = QFileDialog.getOpenFileName(
-            self, "Select a background file", self.pathBg, 
+            self, "Select a background file", str(start),
             "Images (*.txt *.spe *.TIFF *.sif);;Text File(*.txt);;Ropper File (*.SPE);;Andor File(*.sif);; TIFF file(*.TIFF)")
         
         fichier = fname[0]
+        if not fichier:  # dialog cancelled : keep the saved path
+            return
         self.loadBg(fichier)
     
     def loadBg(self, fichier):
         ext = os.path.splitext(fichier)[1]
         self.fileBgBox.setText(fichier)
         
-        self.conf.setValue(self.name+"/pathBg", os.path.dirname(fichier))
+        self.pathBg = os.path.dirname(fichier)
+        self.fileBg = fichier
+        self.conf.setValue(self.name+"/pathBg", self.pathBg)
+        self.conf.setValue(self.name+"/fileBg", self.fileBg)
+        self.conf.sync()
         
         self.dataBgExist = True
         if self.parent is not None:
@@ -201,7 +210,7 @@ class OPTION(QWidget):
             
         else:
             self.dataBgExist = False
-            if self.parent is None:
+            if self.parent is not None:
                 self.parent.checkBoxBg.setChecked(False)
                 self.parent.BackgroundF()
             self.fileBgBox.setText("bgfile not selected")
@@ -211,7 +220,7 @@ class OPTION(QWidget):
             msg.setInformativeText("The format of the file must be : .SPE  .TIFF .sif or .txt ")
             msg.setWindowTitle("Warning ...")
             msg.setWindowFlags(QtCore.Qt.WindowType.WindowStaysOnTopHint)
-            msg.exec_()
+            msg.exec()
     
     def checkBoxServerChange(self):
         
